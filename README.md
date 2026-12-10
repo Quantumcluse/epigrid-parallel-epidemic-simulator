@@ -142,38 +142,190 @@ random stream. So the result does not depend on which worker updates a cell, or
 in what order. Every engine, with any number of workers, must produce a
 bit-identical grid, and the benchmark checks this with a checksum.
 
-## Quick start (Windows / PowerShell)
+## Requirements
 
-```powershell
+**Software**
+
+- Python 3.11 or newer
+- Core dependencies (see [`requirements.txt`](requirements.txt)): `numpy`, `numba`, `fastapi`,
+  `uvicorn[standard]`, `matplotlib`
+- Optional: `cupy-cuda12x` for the GPU engine (match your CUDA version), and `mpi4py` with
+  MS-MPI (Windows) or OpenMPI (Linux) for the cluster script
+
+**Hardware**
+
+- Any multi-core x86-64 CPU. The parallel engines need at least 2 cores to show speedup.
+  The recorded benchmarks used a 6-core AMD Ryzen 5 4500U laptop.
+- Memory is modest: the grid stores one byte per cell and is double-buffered.
+- The GPU engine needs an NVIDIA GPU with CUDA. Without one it is listed as unavailable,
+  and the other engines still work.
+
+## Installation
+
+```bash
+git clone https://github.com/Quantumcluse/epigrid-parallel-epidemic-simulator.git
+cd epigrid-parallel-epidemic-simulator
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python run_server.py
 ```
 
-Open **http://127.0.0.1:8000** in your browser.
+Windows (PowerShell):
 
-Linux/macOS: use `.venv/bin/python` instead of `.\.venv\Scripts\python`.
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Linux / macOS:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+The commands below use `python` to mean the virtual-environment interpreter
+(`.\.venv\Scripts\python` on Windows, `.venv/bin/python` elsewhere).
 
 > **Windows tip:** keep the project in a short path such as `C:\epigrid`. Numba's DLLs
 > fail to load ("filename or extension is too long") when the venv sits more than about 100
 > characters deep. On Windows, multiprocessing starts each worker by *spawning* a fresh
 > Python, so the first initialisation of a process-based engine takes 1–2 s.
 
-## Command-line tools
+## Running the application
 
-```powershell
-# correctness: every engine and worker count must match the sequential grid bit for bit
-.\.venv\Scripts\python -m tests.test_correctness
-
-# strong scaling (fixed 2000x2000 grid)
-.\.venv\Scripts\python -m epidemic.benchmark --size 2000 --steps 20 --workers 1 2 4 6
-
-# weak scaling (grid grows with the worker count)
-.\.venv\Scripts\python -m epidemic.benchmark --scaling weak --size 600 --workers 1 2 4 6
-
-# real MPI (after: pip install mpi4py, plus MS-MPI on Windows or OpenMPI on Linux)
-mpiexec -n 4 python -m epidemic.mpi_run --size 4000 --steps 100
+```bash
+python run_server.py                          # http://127.0.0.1:8000
+python run_server.py --host 0.0.0.0 --port 8080
 ```
 
-The optional GPU engine needs `pip install cupy-cuda12x` (pick the build that
-matches your CUDA version). It then appears in the engine list automatically.
+Open the printed address in a browser.
+
+### Dashboard
+
+| Tab | What you can do |
+|---|---|
+| **Simulation** | Pick an engine and a worker count (1–12), a grid size (500² to 4000²), a seed, and the number of cities and outbreaks. Initialise, then Play or step +1 / +10 days. Click the map to start an outbreak. Change transmission, disease and intervention settings (lockdown, vaccination) while it runs. Turn on *Worker partition* to see which worker owns which rows. Live SEIRD curves and per-day timing are shown alongside. |
+| **Benchmark** | Run strong- or weak-scaling experiments across engines and worker counts. Shows speedup, efficiency, the Karp–Flatt serial fraction and a correctness check. Results are saved as CSV and PNG files in `results/`. |
+| **How it works** | Explains the model, the domain decomposition and halo exchange, and which PDC concept each engine demonstrates. |
+
+### API
+
+The server exposes a small REST API (`/api/engines`, `/api/benchmark`) and a WebSocket
+(`/ws/sim`) that streams binary frames and JSON statistics. See **[docs/API.md](docs/API.md)**
+for the message protocol. FastAPI's interactive docs are at `/docs`.
+
+## Running simulations
+
+**From the dashboard:** open the Simulation tab, choose an engine, then **Initialise
+simulation** and **▶ Play**.
+
+**From Python:** every engine has the same interface.
+
+```python
+from epidemic.engines import create_engine
+from epidemic.model import Params
+
+if __name__ == "__main__":          # required for the process-based engines on Windows
+    P = Params(width=1000, height=1000, seed=42, lockdown=0.2)
+    eng = create_engine("numba", P, workers=4)
+    try:
+        eng.step(100)                            # simulate 100 days
+        print(eng.counts())                      # [S, E, I, R, D, EMPTY]
+        eng.update_params(vaccination=0.01)      # live intervention
+        eng.step(50)
+        print(eng.checksum())                    # same for every engine and worker count
+    finally:
+        eng.close()
+```
+
+Engine keys: `sequential`, `threads`, `numba`, `processes`, `message_passing`, `gpu`.
+
+**On an MPI cluster:**
+
+```bash
+pip install mpi4py          # plus MS-MPI (Windows) or OpenMPI (Linux)
+mpiexec -n 4 python -m epidemic.mpi_run --size 4000 --steps 100 --seed 42
+```
+
+Rank 0 prints the run time, the final state counts and the grid checksum.
+
+## Benchmarks
+
+```bash
+# strong scaling: fixed 2000x2000 grid
+python -m epidemic.benchmark --size 2000 --steps 20 --workers 1 2 3 4 6
+
+# weak scaling: 600x600 cells per worker
+python -m epidemic.benchmark --scaling weak --size 600 --steps 20 --workers 1 2 4 6
+
+# a subset of engines
+python -m epidemic.benchmark --engines sequential numba processes --workers 1 2 4
+```
+
+Each run prints a table and writes `results/benchmark_<scaling>_<timestamp>.csv` and `.png`.
+Timings use 2 warm-up days and exclude process start-up and JIT compilation.
+
+### Recorded results (2000 × 2000 grid, 20 days, 6-core Ryzen 5 4500U)
+
+![Strong-scaling speedup and efficiency](results/benchmark_strong_20261209-213828.png)
+
+| Engine | Best p | ms / day | Speedup vs sequential | Efficiency at that p |
+|---|---:|---:|---:|---:|
+| Sequential (baseline) | 1 | 87.35 | 1.00× | – |
+| Multithreading | 2 | 94.85 | 0.92× | 51% |
+| **Numba JIT** | **4** | **7.26** | **12.04×** | 74% |
+| Multiprocessing + shared memory | 4 | 38.16 | 2.29× | 80% |
+| Message passing | 6 | 28.22 | 3.10× | 67% |
+
+All 37 recorded runs (strong and weak scaling) produced a grid bit-identical to the
+sequential engine. The GIL keeps Python threads at about 1×. The same decomposition compiled
+with Numba is the fastest engine, and message passing holds 90% weak-scaling efficiency up to
+4 workers. For the full tables, methodology and analysis, see
+**[docs/BENCHMARKS.md](docs/BENCHMARKS.md)**.
+
+## Testing
+
+The correctness test runs every available engine with 1, 2, 3 and 5 workers on a
+non-square 240 × 253 grid for 40 days. It includes a mid-run outbreak click and a live
+parameter change, and asserts that each final grid's checksum equals the sequential engine's.
+
+```bash
+python -m tests.test_correctness
+# or, with pytest installed (pip install pytest):
+python -m pytest tests -s
+```
+
+## Project layout
+
+```
+epidemic/
+  model.py              SEIRD model, counter-based RNG, kernel, decomposition helpers
+  engines/              the six engines (one file each) + common Engine interface
+  benchmark.py          speedup / efficiency / Karp-Flatt / correctness, CSV + PNG output
+  mpi_run.py            mpi4py version for clusters
+server/app.py           FastAPI: REST + WebSocket streaming of frames and stats
+web/                    frontend (HTML/CSS/vanilla JS, no build step)
+tests/                  bit-exact correctness test across all engines
+results/                recorded benchmark outputs (CSV + PNG)
+docs/                   proposal, API reference, benchmark report
+run_server.py           starts the web application
+```
+
+## Known limitations
+
+- **Simplified epidemiology:** the model is not calibrated against real outbreak data and has
+  no age structure or multiple strains.
+- **Optional hardware:** the GPU engine needs an NVIDIA GPU and CuPy. The MPI script needs
+  mpi4py and an MPI runtime. Neither was part of the recorded benchmark runs.
+- **Benchmark noise:** the recorded results are single runs on a laptop (about ±15% variation
+  from turbo boost and background load), not medians of repeated trials.
+- **Scaling ceiling on small machines:** speedup flattens after about 4 workers on the 6-core
+  test laptop, because of memory bandwidth and synchronisation costs.
+- **Windows specifics:** process-based engines pay 1–2 s of spawn start-up, and Numba needs a
+  short installation path (see the tip above).
+- **Single-user server:** the server has no authentication and keeps one global benchmark state.
+  It binds to `127.0.0.1` by default and is intended for local use.
+
+## Future scope
+
+- Calibrate the model against real outbreak data. Add age-structured contact matrices and multi-strain dynamics.
+- Run `mpi_run.py` across several machines on a lab cluster and benchmark the GPU engine.
+- Report the median of several runs per configuration, and add a problem-size sweep
+  (500² to 4000²) and a cache-tiled vs untiled ablation to the benchmark suite.
