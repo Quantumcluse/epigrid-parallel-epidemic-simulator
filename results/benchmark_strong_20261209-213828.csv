@@ -1,0 +1,22 @@
+engine,label,workers,grid,steps,time_s,setup_s,ms_per_step,mcells_per_s,checksum,correct,speedup,rel_speedup,efficiency,serial_fraction
+sequential,Sequential (1 core),1,2000x2000,20,1.747,0.858,87.35,45.79,57f230760d99,True,1.0,1.0,1.0,
+threads,Multithreading (thread pool),1,2000x2000,20,1.9419,0.827,97.1,41.2,57f230760d99,True,0.9,1.0,1.0,
+threads,Multithreading (thread pool),2,2000x2000,20,1.897,0.766,94.85,42.17,57f230760d99,True,0.921,1.024,0.512,0.9537
+threads,Multithreading (thread pool),3,2000x2000,20,1.9868,0.769,99.34,40.27,57f230760d99,True,0.879,0.977,0.326,1.0347
+threads,Multithreading (thread pool),4,2000x2000,20,1.913,0.736,95.65,41.82,57f230760d99,True,0.913,1.015,0.254,0.9801
+threads,Multithreading (thread pool),6,2000x2000,20,2.0423,1.329,102.11,39.17,57f230760d99,True,0.855,0.951,0.158,1.062
+numba,Numba JIT (native threads),1,2000x2000,20,0.4268,1.225,21.34,187.45,57f230760d99,True,4.094,1.0,1.0,
+numba,Numba JIT (native threads),2,2000x2000,20,0.2459,0.851,12.29,325.36,57f230760d99,True,7.105,1.736,0.868,0.1523
+numba,Numba JIT (native threads),3,2000x2000,20,0.1658,0.857,8.29,482.38,57f230760d99,True,10.534,2.573,0.858,0.0829
+numba,Numba JIT (native threads),4,2000x2000,20,0.1452,0.813,7.26,551.13,57f230760d99,True,12.036,2.94,0.735,0.1202
+numba,Numba JIT (native threads),6,2000x2000,20,0.168,0.84,8.4,476.23,57f230760d99,True,10.4,2.541,0.423,0.2723
+processes,Multiprocessing + shared memory,1,2000x2000,20,2.4448,2.096,122.24,32.72,57f230760d99,True,0.715,1.0,1.0,
+processes,Multiprocessing + shared memory,2,2000x2000,20,1.1999,1.668,59.99,66.67,57f230760d99,True,1.456,2.038,1.019,-0.0184
+processes,Multiprocessing + shared memory,3,2000x2000,20,0.857,1.762,42.85,93.34,57f230760d99,True,2.038,2.853,0.951,0.0258
+processes,Multiprocessing + shared memory,4,2000x2000,20,0.7632,2.327,38.16,104.83,57f230760d99,True,2.289,3.203,0.801,0.0829
+processes,Multiprocessing + shared memory,6,2000x2000,20,0.8853,2.349,44.27,90.36,57f230760d99,True,1.973,2.762,0.46,0.2345
+message_passing,Distributed memory (message passing),1,2000x2000,20,2.2766,1.994,113.83,35.14,57f230760d99,True,0.767,1.0,1.0,
+message_passing,Distributed memory (message passing),2,2000x2000,20,1.1972,2.174,59.86,66.82,57f230760d99,True,1.459,1.902,0.951,0.0518
+message_passing,Distributed memory (message passing),3,2000x2000,20,0.8026,1.632,40.13,99.68,57f230760d99,True,2.177,2.837,0.946,0.0288
+message_passing,Distributed memory (message passing),4,2000x2000,20,0.8868,1.774,44.34,90.22,57f230760d99,True,1.97,2.567,0.642,0.186
+message_passing,Distributed memory (message passing),6,2000x2000,20,0.5644,2.131,28.22,141.73,57f230760d99,True,3.095,4.033,0.672,0.0975
