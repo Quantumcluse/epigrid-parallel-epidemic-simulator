@@ -8,8 +8,10 @@ Same algorithm as engines/message_passing.py, expressed with MPI collectives:
     * Sendrecv          - halo (ghost-row) exchange with neighbours
     * Allreduce         - global state counts every day
     * Gatherv           - final grid to rank 0 for the correctness checksum
-Rank 0 prints the run time and the checksum, which must match
-`python -m epidemic.benchmark --verify-only` for the same size/steps/seed.
+Rank 0 prints the run time and the checksum, which must match the sequential
+engine's checksum for the same size/steps/seed, e.g. for the run above:
+
+    python -c "from epidemic.engines import create_engine; from epidemic.model import Params; e = create_engine('sequential', Params(width=4000, height=4000, seed=42)); e.step(100); print(e.checksum())"
 """
 import argparse
 import time
