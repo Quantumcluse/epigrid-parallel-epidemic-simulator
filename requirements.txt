@@ -1,0 +1,8 @@
+numpy>=1.26
+numba>=0.59
+fastapi>=0.110
+uvicorn[standard]>=0.29
+matplotlib>=3.8
+# optional:
+# cupy-cuda12x   # GPU engine (NVIDIA only)
+# mpi4py         # real MPI cluster run (epidemic/mpi_run.py); needs MS-MPI / OpenMPI

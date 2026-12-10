@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpiGrid · Parallel Epidemic Simulator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" class="logo" aria-hidden="true">
+      <rect x="2" y="2" width="12" height="12" rx="2" fill="var(--s)"/>
+      <rect x="18" y="2" width="12" height="12" rx="2" fill="var(--i)"/>
+      <rect x="2" y="18" width="12" height="12" rx="2" fill="var(--e)"/>
+      <rect x="18" y="18" width="12" height="12" rx="2" fill="var(--r)"/>
+    </svg>
+    <div>
+      <h1>EpiGrid</h1>
+      <p>Parallel &amp; distributed epidemic simulator</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="sim">Simulation</button>
+    <button class="tab" data-tab="bench">Benchmark</button>
+    <button class="tab" data-tab="about">How it works</button>
+  </nav>
+  <div class="conn"><span id="connDot" class="dot"></span><span id="connText">connecting…</span></div>
+</header>
+
+<!-- ================================================================ SIMULATION -->
+<main id="tab-sim" class="page sim">
+  <aside class="controls">
+    <section class="card">
+      <h2>Setup</h2>
+      <label>Parallel engine
+        <select id="engine"></select>
+      </label>
+      <p id="engineDesc" class="hint"></p>
+      <label>Workers <output id="workersOut">4</output>
+        <input id="workers" type="range" min="1" max="12" value="4">
+      </label>
+      <div class="row2">
+        <label>Grid size
+          <select id="size">
+            <option value="500">500 × 500</option>
+            <option value="1000" selected>1000 × 1000</option>
+            <option value="1500">1500 × 1500</option>
+            <option value="2000">2000 × 2000</option>
+            <option value="3000">3000 × 3000</option>
+            <option value="4000">4000 × 4000</option>
+          </select>
+        </label>
+        <label>Random seed
+          <input id="seed" type="number" value="42">
+        </label>
+      </div>
+      <div class="row2">
+        <label>Cities <input id="n_cities" type="number" min="1" max="20" value="7"></label>
+        <label>Outbreaks <input id="initial_outbreaks" type="number" min="0" max="10" value="3"></label>
+      </div>
+      <button id="btnInit" class="primary wide">Initialise simulation</button>
+      <p id="population" class="hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>Disease <span class="live">live</span></h2>
+      <div class="slider" data-key="beta" data-min="0" data-max="0.4" data-step="0.005" data-fmt="2">Transmission per contact</div>
+      <div class="slider" data-key="incubation_days" data-min="1" data-max="14" data-step="0.5" data-fmt="1" data-unit=" d">Incubation period</div>
+      <div class="slider" data-key="infectious_days" data-min="2" data-max="21" data-step="0.5" data-fmt="1" data-unit=" d">Infectious period</div>
+      <div class="slider" data-key="mortality" data-min="0" data-max="0.3" data-step="0.005" data-fmt="pct">Fatality rate</div>
+    </section>
+
+    <section class="card">
+      <h2>Interventions <span class="live">live</span></h2>
+      <div class="slider" data-key="lockdown" data-min="0" data-max="0.9" data-step="0.05" data-fmt="pct">Lockdown strength</div>
+      <div class="slider" data-key="vaccination" data-min="0" data-max="0.05" data-step="0.001" data-fmt="pct1">Daily vaccination</div>
+      <div class="slider" data-key="travel" data-min="0" data-max="1" data-step="0.05" data-fmt="2">Long-range travel</div>
+    </section>
+  </aside>
+
+  <section class="stage card">
+    <div class="toolbar">
+      <button id="btnPlay" class="primary" disabled>▶ Play</button>
+      <button id="btnStep" disabled>+1 day</button>
+      <button id="btnStep10" disabled>+10 days</button>
+      <label class="inline">Days / frame
+        <select id="spf"><option selected>1</option><option>2</option><option>5</option><option>10</option></select>
+      </label>
+      <label class="inline check"><input id="showPart" type="checkbox" checked> Worker partition</label>
+      <span class="spacer"></span>
+      <span id="dayBadge" class="badge">Day 0</span>
+    </div>
+    <div class="canvasWrap" id="canvasWrap">
+      <canvas id="map" width="640" height="640"></canvas>
+      <canvas id="overlay" width="640" height="640"></canvas>
+      <div id="emptyState" class="emptyState">
+        <p><b>Choose an engine and press “Initialise simulation”.</b></p>
+        <p>Then press Play, or click anywhere on the map to start a new outbreak there.</p>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--s)"></i>Susceptible</span>
+      <span><i style="background:var(--e)"></i>Exposed</span>
+      <span><i style="background:var(--i)"></i>Infectious</span>
+      <span><i style="background:var(--r)"></i>Recovered / vaccinated</span>
+      <span><i style="background:var(--d)"></i>Dead</span>
+      <span class="hint">Click the map to seed an outbreak</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>Epidemic</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Infectious now</span><b id="kInf" style="color:var(--i)">–</b></div>
+        <div class="kpi"><span>Recovered / immune</span><b id="kCases" style="color:var(--r)">–</b></div>
+        <div class="kpi"><span>Deaths</span><b id="kDead">–</b></div>
+        <div class="kpi"><span>Peak infectious</span><b id="kPeak">–</b></div>
+      </div>
+      <canvas id="chart" width="300" height="170"></canvas>
+      <div class="chartLegend">
+        <span><i style="background:var(--s)"></i>S</span><span><i style="background:var(--e)"></i>E</span>
+        <span><i style="background:var(--i)"></i>I</span><span><i style="background:var(--r)"></i>R</span>
+        <span><i style="background:var(--d)"></i>D</span><span class="hint">% of population</span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Performance</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Time per day</span><b id="kMs">–</b></div>
+        <div class="kpi"><span>Throughput</span><b id="kMcells">–</b></div>
+      </div>
+      <canvas id="perfChart" width="300" height="60"></canvas>
+      <dl class="meta">
+        <dt>Engine</dt><dd id="mEngine">–</dd>
+        <dt>Concept</dt><dd id="mConcept">–</dd>
+        <dt>Workers</dt><dd id="mWorkers">–</dd>
+        <dt>Startup</dt><dd id="mSetup">–</dd>
+      </dl>
+      <div id="partList" class="partList"></div>
+    </section>
+  </aside>
+</main>
+
+<!-- ================================================================ BENCHMARK -->
+<main id="tab-bench" class="page bench hidden">
+  <section class="card benchCfg">
+    <h2>Benchmark configuration</h2>
+    <div class="cfgGrid">
+      <label>Grid size (per side)
+        <select id="bSize">
+          <option value="1000">1000</option><option value="1500" selected>1500</option>
+          <option value="2000">2000</option><option value="3000">3000</option>
+        </select>
+      </label>
+      <label>Days simulated
+        <input id="bSteps" type="number" value="20" min="1" max="500">
+      </label>
+      <label>Scaling experiment
+        <select id="bScaling">
+          <option value="strong">Strong (fixed grid, more workers)</option>
+          <option value="weak">Weak (grid grows with workers)</option>
+        </select>
+      </label>
+      <label>Worker counts
+        <input id="bWorkers" type="text" value="1, 2, 4, 6">
+      </label>
+    </div>
+    <div id="bEngines" class="engineChecks"></div>
+    <div class="benchActions">
+      <button id="btnBench" class="primary">Run benchmark</button>
+      <button id="btnBenchCancel" disabled>Cancel</button>
+      <div class="progress"><div id="bBar"></div></div>
+      <span id="bMsg" class="hint"></span>
+    </div>
+    <p class="hint">Tip: pause the simulation while benchmarking, so it does not compete for CPU cores.
+      Startup time (process spawn, JIT compilation) is excluded from timings; 2 warm-up days are run first.</p>
+  </section>
+
+  <section class="benchKpis">
+    <div class="card kpi big"><span>Best speedup vs sequential</span><b id="bBest">–</b><small id="bBestWho"></small></div>
+    <div class="card kpi big"><span>Peak throughput</span><b id="bTput">–</b><small>million cell-updates / s</small></div>
+    <div class="card kpi big"><span>Correctness</span><b id="bCorrect">–</b><small>final grids bit-identical to sequential</small></div>
+  </section>
+
+  <section class="benchCharts">
+    <div class="card"><h2 id="bChart1Title">Speedup vs sequential baseline</h2><div id="bChart1" class="svgChart"></div></div>
+    <div class="card"><h2>Parallel efficiency</h2><div id="bChart2" class="svgChart"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Results</h2>
+    <div class="tableWrap">
+      <table id="bTable">
+        <thead><tr>
+          <th>Engine</th><th>Workers</th><th>Grid</th><th>ms / day</th><th>M cells / s</th>
+          <th>Speedup (vs seq)</th><th>Speedup (vs p=1)</th><th>Efficiency</th><th>Serial fraction e</th><th>Correct</th>
+        </tr></thead>
+        <tbody><tr><td colspan="10" class="hint">No results yet. Configure and run a benchmark above.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint" id="bCsv"></p>
+  </section>
+</main>
+
+<!-- ================================================================ ABOUT -->
+<main id="tab-about" class="page about hidden">
+  <section class="card prose">
+    <h2>The problem</h2>
+    <p>Public-health teams use simulations to answer questions such as “How fast will dengue reach the next district?” or “How much does a two-week lockdown cut deaths?”.
+      An agent-based model, with one simulated person per cell of a city map, answers these questions far better than a single averaged equation.
+      The cost is computation: a 4000 × 4000 map is 16 million people, and planners need to compare many scenarios quickly.
+      EpiGrid shows how parallel and distributed computing makes this practical.</p>
+
+    <h2>The model (SEIRD on a grid)</h2>
+    <p>Each cell is empty or holds one person who is <b class="cs">S</b>usceptible, <b class="ce">E</b>xposed, <b class="ci">I</b>nfectious, <b class="cr">R</b>ecovered or <b class="cd">D</b>ead.
+      Each simulated day, a susceptible person with <i>k</i> infectious neighbours is infected with probability
+      <code>1 − (1−β)<sup>k</sup>(1−τ·f)</code>, where <i>f</i> is the <i>global</i> infectious fraction (long-range travel).
+      Exposed people become infectious after the incubation period; infectious people recover or die.
+      Lockdown scales every contact down, and vaccination moves susceptible people directly to R.</p>
+
+    <h2>How the work is split up</h2>
+    <svg class="diagram" viewBox="0 0 760 270" role="img" aria-label="Row-strip domain decomposition with halo exchange">
+      <g font-size="13" fill="currentColor">
+        <rect x="20" y="20" width="300" height="56" rx="6" class="w0"/><text x="170" y="53" text-anchor="middle">Worker 0 · rows 0–249</text>
+        <rect x="20" y="82" width="300" height="56" rx="6" class="w1"/><text x="170" y="115" text-anchor="middle">Worker 1 · rows 250–499</text>
+        <rect x="20" y="144" width="300" height="56" rx="6" class="w2"/><text x="170" y="177" text-anchor="middle">Worker 2 · rows 500–749</text>
+        <rect x="20" y="206" width="300" height="56" rx="6" class="w3"/><text x="170" y="239" text-anchor="middle">Worker 3 · rows 750–999</text>
+        <path d="M330 79 h40" class="arrow"/><path d="M330 141 h40" class="arrow"/><path d="M330 203 h40" class="arrow"/>
+        <text x="380" y="72">halo exchange: each worker sends its edge row</text>
+        <text x="380" y="90">to its neighbour and receives a “ghost row” back</text>
+        <text x="380" y="134">every day:</text>
+        <text x="395" y="154">1. all-reduce counts → global infected fraction f</text>
+        <text x="395" y="174">2. exchange halo rows with neighbours</text>
+        <text x="395" y="194">3. update own rows (cache-tiled kernel)</text>
+        <text x="395" y="214">4. barrier → next day</text>
+      </g>
+    </svg>
+
+    <h2>Engines and the PDC concepts they show</h2>
+    <table class="concepts">
+      <thead><tr><th>Engine</th><th>Technique</th><th>What to look for</th></tr></thead>
+      <tbody>
+        <tr><td>Sequential</td><td>Vectorised NumPy, cache blocking</td><td>Baseline time T<sub>1</sub>. Tiling alone gave about 3×, because the kernel is memory-bound.</td></tr>
+        <tr><td>Multithreading</td><td>Thread pool, shared memory</td><td>Python's GIL keeps speedup near 1×. Threads only help where NumPy releases the GIL.</td></tr>
+        <tr><td>Numba JIT</td><td>Compiled <code>prange</code> loop (OpenMP-style)</td><td>Native threads without the GIL; fastest on one machine.</td></tr>
+        <tr><td>Multiprocessing + shared memory</td><td>Processes, double buffering, barriers</td><td>True parallelism. Each day ends at a barrier (bulk-synchronous parallel).</td></tr>
+        <tr><td>Message passing</td><td>Distributed memory, halo exchange, reduce</td><td>No shared memory at all. The same code runs on a cluster with <code>mpi_run.py</code>.</td></tr>
+        <tr><td>GPU (CuPy)</td><td>SIMT data parallelism</td><td>Millions of cells per kernel launch. Needs an NVIDIA GPU.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Why results are reproducible</h2>
+    <p>The random number for a cell on a given day is a hash of <code>(seed, day, cell index)</code>, not a draw from a shared generator.
+      So it does not matter which worker updates a cell, or in what order. Every engine, with any number of workers, produces a <b>bit-identical</b> map,
+      and the Benchmark tab checks this automatically with a checksum.</p>
+
+    <h2>Metrics</h2>
+    <p><b>Speedup</b> S<sub>p</sub> = T<sub>1</sub>/T<sub>p</sub> · <b>Efficiency</b> E<sub>p</sub> = S<sub>p</sub>/p ·
+      <b>Karp–Flatt serial fraction</b> e = (1/S<sub>p</sub> − 1/p)/(1 − 1/p). If e grows with p, the overhead is in communication and synchronisation rather than in serial code.
+      <b>Weak scaling</b> grows the map along with the workers. Ideally, time per day stays flat.</p>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

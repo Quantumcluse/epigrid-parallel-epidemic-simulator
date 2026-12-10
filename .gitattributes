@@ -1,0 +1,16 @@
+# Normalise line endings in the repository; check out with the platform default.
+* text=auto
+
+*.py   text diff=python
+*.md   text diff=markdown
+*.html text diff=html
+*.css  text diff=css
+*.js   text
+*.txt  text
+*.csv  text
+
+# Binary assets
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.docx binary
