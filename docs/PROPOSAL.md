@@ -3,8 +3,6 @@
 ## EpiGrid: Accelerating City-Scale Epidemic Simulation with Parallel and Distributed Computing
 
 **Course:** Parallel and Distributed Computing
-**Team:** _[Name – Roll No.]_, _[Name – Roll No.]_, _[Name – Roll No.]_
-**Supervisor:** _[Instructor name]_
 **Date:** December 2026
 
 ---

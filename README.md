@@ -6,7 +6,7 @@ Distributed Computing technique can be seen and measured. It has an interactive
 web frontend with a live map, epidemic curves, live interventions and a
 benchmarking dashboard.
 
-See **[PROPOSAL.md](PROPOSAL.md)** for the semester project proposal.
+See **[docs/PROPOSAL.md](docs/PROPOSAL.md)** for the semester project proposal.
 
 ## Quick start (Windows / PowerShell)
 
