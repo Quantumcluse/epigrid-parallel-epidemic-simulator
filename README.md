@@ -13,6 +13,7 @@ the sequential run. A counter-based random number generator makes this possible.
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![FastAPI](https://img.shields.io/badge/backend-FastAPI-009688)
 ![Numba](https://img.shields.io/badge/JIT-Numba-00A3E0)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 > Built as a semester project for a Parallel and Distributed Computing (PDC) course.
 > The original proposal is in [docs/PROPOSAL.md](docs/PROPOSAL.md).
@@ -329,3 +330,7 @@ run_server.py           starts the web application
 - Run `mpi_run.py` across several machines on a lab cluster and benchmark the GPU engine.
 - Report the median of several runs per configuration, and add a problem-size sweep
   (500² to 4000²) and a cache-tiled vs untiled ablation to the benchmark suite.
+
+## License
+
+Released under the [MIT License](LICENSE).
