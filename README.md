@@ -1,5 +1,7 @@
 # EpiGrid: Parallel and Distributed Epidemic Simulator
 
+[![CI](https://github.com/Quantumcluse/epigrid-parallel-epidemic-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Quantumcluse/epigrid-parallel-epidemic-simulator/actions/workflows/ci.yml)
+
 A spatial **SEIRD** epidemic simulator that runs the same agent-based model on
 **six execution engines**: sequential, multithreaded, JIT-compiled parallel loops,
 multiprocessing with shared memory, distributed-memory message passing, and GPU.
